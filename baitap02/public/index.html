@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quản lý User (đơn giản)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-green-50 text-gray-900">
+  <div class="max-w-5xl mx-auto p-6">
+    <h1 class="text-2xl font-bold mb-4 text-green-700">Quản lý User</h1>
+
+    <!-- Form -->
+    <form id="userForm" class="bg-white rounded-xl shadow p-4 grid md:grid-cols-2 gap-4 mb-6 border border-green-200">
+      <div>
+        <label class="text-sm text-green-700">Họ và tên *</label>
+        <input name="fullName" class="w-full border border-green-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-400" placeholder="Nguyễn Hồng Hà" required />
+      </div>
+      <div>
+        <label class="text-sm text-green-700">Email *</label>
+        <input type="email" name="email" class="w-full border border-green-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-400" placeholder="nguyenhongha19hh@gmail.com" required />
+      </div>
+      <div>
+        <label class="text-sm text-green-700">Mật khẩu *</label>
+        <input type="password" name="password" class="w-full border border-green-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-400" placeholder="******" required />
+      </div>
+      <div>
+        <label class="text-sm text-green-700">Số điện thoại</label>
+        <input name="phone" class="w-full border border-green-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-400" placeholder="0332614995" />
+      </div>
+      <div class="md:col-span-2">
+        <label class="text-sm text-green-700">Địa chỉ</label>
+        <input name="address" class="w-full border border-green-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-400" placeholder="Gia Lai" />
+      </div>
+      <div class="md:col-span-2">
+        <button class="bg-green-600 hover:bg-green-700 text-white rounded-lg px-4 py-2 transition">Thêm</button>
+        <span id="msg" class="ml-3 text-sm"></span>
+      </div>
+    </form>
+
+    <!-- Bảng -->
+    <div class="bg-white rounded-xl shadow overflow-auto border border-green-200">
+      <table class="min-w-full text-sm">
+        <thead class="bg-green-100 text-green-700">
+          <tr>
+            <th class="text-left p-3">Họ tên</th>
+            <th class="text-left p-3">Email</th>
+            <th class="text-left p-3">SĐT</th>
+            <th class="text-left p-3">Địa chỉ</th>
+            <th class="text-right p-3">Hành động</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = '/api/users';
+    const tbody = document.getElementById('tbody');
+    const form = document.getElementById('userForm');
+    const msg = document.getElementById('msg');
+
+    function setMsg(text, ok = true) {
+      msg.textContent = text || '';
+      msg.className = 'ml-3 text-sm ' + (ok ? 'text-green-600' : 'text-red-600');
+      if (text) setTimeout(() => setMsg(''), 2500);
+    }
+
+    async function loadUsers() {
+      tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">Đang tải...</td></tr>`;
+      try {
+        const res = await fetch(API_BASE);
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">Chưa có dữ liệu</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = data.map(u => `
+          <tr class="border-t hover:bg-green-50">
+            <td class="p-3">${u.fullName || ''}</td>
+            <td class="p-3">${u.email || ''}</td>
+            <td class="p-3">${u.phone || '-'}</td>
+            <td class="p-3">${u.address || '-'}</td>
+            <td class="p-3 text-right">
+              <button data-id="${u._id}" class="del px-3 py-1 border border-green-400 text-green-700 rounded-lg hover:bg-green-100">Xóa</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-red-600">Lỗi tải dữ liệu</td></tr>`;
+      }
+    }
+
+    // Thêm user
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const payload = Object.fromEntries(formData.entries());
+      try {
+        const res = await fetch(API_BASE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Tạo thất bại');
+        setMsg('Thêm user thành công', true);
+        form.reset();
+        loadUsers();
+      } catch (err) {
+        setMsg(err.message || 'Có lỗi xảy ra', false);
+      }
+    });
+
+    // Xóa user
+    tbody.addEventListener('click', async (e) => {
+      if (!e.target.classList.contains('del')) return;
+      const id = e.target.getAttribute('data-id');
+      if (!confirm('Xóa user này?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/${id}`, { method: 'DELETE' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Xóa thất bại');
+        loadUsers();
+      } catch (err) {
+        setMsg(err.message || 'Không xóa được', false);
+      }
+    });
+
+    loadUsers();
+  </script>
+</body>
+</html>
